@@ -1,8 +1,7 @@
 package com.apirest.quizapp.controller;
 
-import com.apirest.quizapp.dto.request.AnswerRequest;
+import com.apirest.quizapp.dto.request.CheckAnswersRequest;
 import com.apirest.quizapp.dto.request.QuizRequest;
-import com.apirest.quizapp.dto.response.CheckAnswerResponse;
 import com.apirest.quizapp.dto.response.QuizDetailResponse;
 import com.apirest.quizapp.dto.response.QuizResponse;
 import com.apirest.quizapp.service.QuizService;
@@ -21,7 +20,6 @@ public class QuizController {
 
     @PostMapping("/create")
     public ResponseEntity<String> createQuiz(@RequestBody QuizRequest quizRequest) {
-        System.out.println(quizRequest);
         quizService.createQuiz(quizRequest);
 
         return ResponseEntity.ok("Quiz created");
@@ -42,9 +40,11 @@ public class QuizController {
     }
 
     @PostMapping("/check")
-    public ResponseEntity<CheckAnswerResponse>  checkQuizQuestionAnswers(
-            @RequestBody List<AnswerRequest> answers
+    public ResponseEntity<Integer>  checkAnswers(
+            @RequestBody CheckAnswersRequest answers
     ) {
-        return ResponseEntity.ok(quizService.checkQuizQuestionAnswer(answers));
+        int correctAnswers = quizService.checkAnswers(answers);
+
+        return ResponseEntity.ok(correctAnswers);
     }
 }

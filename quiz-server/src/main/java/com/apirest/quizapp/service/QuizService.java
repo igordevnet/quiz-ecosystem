@@ -1,12 +1,10 @@
 package com.apirest.quizapp.service;
 
-import com.apirest.quizapp.dto.request.AnswerRequest;
+import com.apirest.quizapp.dto.request.CheckAnswersRequest;
 import com.apirest.quizapp.dto.request.QuizRequest;
-import com.apirest.quizapp.dto.response.CheckAnswerResponse;
 import com.apirest.quizapp.dto.response.QuestionResponse;
 import com.apirest.quizapp.dto.response.QuizDetailResponse;
 import com.apirest.quizapp.dto.response.QuizResponse;
-import com.apirest.quizapp.feign.QuizInterface;
 import com.apirest.quizapp.handler.exceptions.ResourceNotFoundException;
 import com.apirest.quizapp.mapper.QuizMapper;
 import com.apirest.quizapp.model.Quiz;
@@ -15,29 +13,26 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class QuizService {
 
     private final QuizMapper quizMapper;
+    private final QuestionMapper questionMapper;
     private final QuizRepository quizRepository;
-    private final QuizInterface quizInterface;
+    private final QuestionService questionService;
 
     public void createQuiz(QuizRequest quizRequest) {
-
-        List<Integer> questionIds = quizInterface.getQuestionsForQuiz(
-                quizRequest.category(),
-                quizRequest.nQuestions()
-        ).getBody();
-
+        List<Question> questions = questionService.findRandomQuestionsByCategory(quizRequest.category(), quizRequest.nQuestions());
 
         Quiz quiz = quizMapper.toEntity(quizRequest);
 
-        quiz.setQuestionIds(questionIds);
+        quiz.setQuestions(questions);
 
         quizRepository.save(quiz);
-
     }
 
     public List<QuizResponse> getAllQuizzes() {
@@ -47,19 +42,29 @@ public class QuizService {
     }
 
     public QuizDetailResponse getQuizDetails(Integer id) {
-        Quiz quiz = quizRepository.findById(id)
+        Quiz quizDetails = quizRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz not found"));
 
-        List<QuestionResponse> questions = getQuizQuestions(quiz.getQuestionIds());
-        return quizMapper.toDetailsResponse(quiz, questions);
+        return quizMapper.toDetailsResponse(quizDetails);
     }
 
-    public CheckAnswerResponse checkQuizQuestionAnswer(List<AnswerRequest> answers) {
-        return quizInterface.checkAnswers(answers).getBody();
+    public Integer checkAnswers(CheckAnswersRequest answers) {
+        List<Question> questions = getQuizQuestions(answers.quizId());
+        Map<Integer, String> mapRightAnswers = questions.stream()
+                .collect(Collectors.toMap(Question::getId, Question::getRightAnswer));
+
+        return (int) answers.answers().stream()
+                .filter(answer -> {
+                    String rightAnswer = mapRightAnswers.get(answer.getQuestionId());
+                    return rightAnswer != null && rightAnswer.equals(answer.getOption());
+                })
+                .count();
     }
 
-    private List<QuestionResponse> getQuizQuestions(List<Integer> questionIds) {
-        return quizInterface.getQuestionsById(questionIds).getBody();
-    }
+    private List<Question> getQuizQuestions(Integer quizId) {
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new ResourceNotFoundException("Quiz not found"));
 
+        return quiz.getQuestions();
+    }
 }
